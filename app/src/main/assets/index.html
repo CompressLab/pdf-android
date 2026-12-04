@@ -1,0 +1,3417 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>Image To PDF Editor Pro</title>
+
+<!-- Fabric.js -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/fabric.js/5.3.0/fabric.min.js"></script>
+
+<!-- jsPDF -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+
+<!-- SortableJS -->
+<script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.2/Sortable.min.js"></script>
+
+<!-- CropperJS -->
+<link rel="stylesheet"
+href="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.2/cropper.min.css"/>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.2/cropper.min.js"></script>
+
+<!-- PDF.js -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+
+<style>
+
+:root{
+--bg:#f4f6f9;
+--panel:#ffffff;
+--border:#dcdcdc;
+--text:#222;
+--primary:#2563eb;
+}
+
+body.dark{
+--bg:#111827;
+--panel:#1f2937;
+--border:#374151;
+--text:#f9fafb;
+--primary:#3b82f6;
+}
+
+*{
+margin:0;
+padding:0;
+box-sizing:border-box;
+font-family:Segoe UI,sans-serif;
+}
+
+body{
+background:var(--bg);
+color:var(--text);
+height:100vh;
+display:flex;
+flex-direction:column;
+overflow:hidden;
+}
+
+.toolbar{
+display:flex;
+gap:8px;
+padding:10px;
+flex-wrap:wrap;
+background:var(--panel);
+border-bottom:1px solid var(--border);
+}
+
+.toolbar button,
+.toolbar select,
+.toolbar input{
+padding:8px;
+border:1px solid var(--border);
+border-radius:6px;
+background:var(--panel);
+color:var(--text);
+}
+
+.layout{
+flex:1;
+display:grid;
+grid-template-columns:260px 1fr 340px;
+overflow:hidden;
+}
+
+.sidebar{
+background:var(--panel);
+border-right:1px solid var(--border);
+display:flex;
+flex-direction:column;
+overflow:hidden;
+}
+
+.editorPanel{
+display:flex;
+justify-content:center;
+align-items:center;
+overflow:auto;
+background:#eef2f7;
+position:relative;
+}
+
+.previewPanel{
+background:var(--panel);
+border-left:1px solid var(--border);
+overflow:auto;
+padding:10px;
+}
+
+#thumbnailContainer{
+overflow:auto;
+padding:10px;
+flex:1;
+}
+
+.thumbnail{
+width:100%;
+margin-bottom:10px;
+border-radius:6px;
+overflow:hidden;
+cursor:pointer;
+border:3px solid transparent;
+position:relative;
+touch-action:manipulation;
+user-select:none;
+}
+
+.thumbnail.active{
+border-color:var(--primary);
+}
+
+.thumbnail img{
+width:100%;
+display:block;
+}
+
+.thumbRemove{
+position:absolute;
+right:5px;
+top:5px;
+background:red;
+color:white;
+border:none;
+padding:4px 8px;
+cursor:pointer;
+border-radius:4px;
+}
+
+#dropZone{
+padding:20px;
+margin:10px;
+border:2px dashed #999;
+text-align:center;
+border-radius:6px;
+}
+
+canvas{
+border:1px solid #999;
+}
+
+.panelTitle{
+font-size:15px;
+font-weight:600;
+margin-bottom:10px;
+}
+
+.pdf-preview-canvas{
+margin-bottom:10px;
+width:100%;
+border:1px solid #ccc;
+}
+
+#storageWarning{
+position:fixed;
+left:50%;
+bottom:16px;
+transform:translateX(-50%);
+max-width:min(90vw,560px);
+background:#b91c1c;
+color:white;
+padding:10px 14px;
+border-radius:6px;
+display:none;
+z-index:3000;
+text-align:center;
+font-size:14px;
+}
+
+.hidden{
+display:none;
+}
+
+.cropperModal{
+position:fixed;
+inset:0;
+background:rgba(0,0,0,.8);
+display:none;
+align-items:center;
+justify-content:center;
+z-index:1000;
+}
+
+.cropperContent{
+background:white;
+padding:20px;
+width:min(95vw,900px);
+max-width:95vw;
+max-height:90vh;
+overflow:auto;
+}
+
+.cropperContent img{
+max-width:100%;
+}
+
+.loadingOverlay{
+position:fixed;
+inset:0;
+background:rgba(0,0,0,.4);
+display:none;
+align-items:center;
+justify-content:center;
+z-index:2000;
+}
+
+.spinner{
+width:60px;
+height:60px;
+border:6px solid #ccc;
+border-top-color:#2563eb;
+border-radius:50%;
+animation:spin 1s linear infinite;
+}
+
+@keyframes spin{
+to{
+transform:rotate(360deg);
+}
+}
+
+/* ---------- Tablet ---------- */
+
+@media (max-width:1024px){
+
+.layout{
+grid-template-columns:200px 1fr 280px;
+}
+
+}
+
+/* ---------- Mobile ---------- */
+
+@media (max-width:768px){
+
+body{
+overflow:hidden;
+}
+
+.toolbar{
+overflow-x:auto;
+overflow-y:hidden;
+white-space:nowrap;
+flex-wrap:nowrap;
+padding:8px;
+}
+
+.toolbar button,
+.toolbar input,
+.toolbar select{
+flex-shrink:0;
+}
+
+.layout{
+grid-template-columns:1fr;
+height:100%;
+}
+
+.sidebar{
+position:fixed;
+left:0;
+top:70px;
+bottom:0;
+width:220px;
+z-index:500;
+transform:translateX(-100%);
+transition:.3s;
+box-shadow:0 0 20px rgba(0,0,0,.2);
+}
+
+.sidebar.mobile-open{
+transform:translateX(0);
+}
+
+.previewPanel{
+position:fixed;
+right:0;
+top:70px;
+bottom:0;
+width:280px;
+z-index:500;
+transform:translateX(100%);
+transition:.3s;
+box-shadow:0 0 20px rgba(0,0,0,.2);
+}
+
+.previewPanel.mobile-open{
+transform:translateX(0);
+}
+
+.editorPanel{
+width:100%;
+height:100%;
+}
+
+canvas{
+max-width:none;
+height:auto;
+}
+
+.mobileFAB{
+display:flex !important;
+}
+
+}
+
+@media (max-width:480px){
+
+.toolbar{
+gap:6px;
+}
+
+.toolbar button{
+font-size:13px;
+padding:8px 10px;
+}
+
+.toolbar input,
+.toolbar select{
+font-size:13px;
+}
+
+}
+
+@media (pointer:coarse){
+
+button,
+input,
+select{
+min-height:44px;
+}
+
+}
+
+/* Modern responsive application chrome */
+.appHeader{
+ min-height:58px;
+ height:auto;
+ display:flex;
+ align-items:center;
+ justify-content:space-between;
+ flex-wrap:wrap;
+ gap:8px;
+ padding:6px 14px;
+ background:var(--panel);
+ border-bottom:1px solid var(--border);
+ z-index:600;
+}
+.brand{display:flex;align-items:baseline;gap:7px;font-size:18px;}
+.brand span{color:#64748b;font-size:13px;font-weight:600;text-transform:uppercase;}
+.headerActions{display:flex;align-items:center;gap:8px;}
+#imageUpload{display:none;}
+.exportGroup{flex-wrap:wrap;max-width:100%;}
+.exportGroup button,
+.exportGroup select,
+.exportGroup input[type="number"],
+.exportGroup input[type="text"]{
+ min-height:38px;
+ border:1px solid var(--border);
+ border-radius:6px;
+ background:var(--panel);
+ color:var(--text);
+}
+.exportGroup button{padding:0 10px;cursor:pointer;white-space:nowrap;font-weight:600;}
+.exportGroup select{padding:0 8px;min-width:118px;}
+.exportGroup input[type="number"]{width:68px;padding:0 8px;}
+.exportGroup input[type="text"]{width:110px;padding:0 8px;}
+.uploadButton,
+.toolbar button,
+.toolbar select,
+.toolbar input[type="number"],
+.toolbar input[type="text"]{
+ min-height:38px;
+ border:1px solid var(--border);
+ border-radius:6px;
+ background:var(--panel);
+ color:var(--text);
+}
+.uploadButton{display:inline-flex;align-items:center;padding:0 13px;background:var(--primary)!important;color:#fff!important;font-weight:700;cursor:pointer;}
+.toolbar{
+ height:auto;
+ min-height:54px;
+ max-height:108px;
+ overflow-y:hidden;
+ overflow-x:auto;
+ flex-wrap:nowrap;
+ align-items:flex-start;
+ gap:8px;
+ padding:8px 10px;
+ background:var(--panel);
+ box-shadow:0 2px 8px rgba(15,23,42,.06);
+}
+.toolGroup{display:flex;align-items:center;gap:6px;flex:0 0 auto;padding-right:8px;border-right:1px solid var(--border);}
+.toolGroup:last-child{border-right:0;padding-right:0;}
+.toolbar button{padding:0 10px;cursor:pointer;white-space:nowrap;font-weight:600;}
+.toolbar button:hover{border-color:var(--primary);}
+.toolbar button.primary{background:var(--primary);color:white;border-color:var(--primary);}
+.toolbar button.danger{color:#b91c1c;border-color:#fecaca;}
+.toolbar select{padding:0 8px;min-width:118px;}
+.toolbar input[type="number"]{width:68px;padding:0 8px;}
+.toolbar input[type="text"]{width:110px;padding:0 8px;}
+.toolbar input[type="color"]{width:40px;height:38px;padding:3px;}
+.toolbar input[type="range"]{width:84px;height:38px;accent-color:var(--primary);}
+.brushControl{display:flex;flex-direction:column;align-items:center;justify-content:center;height:44px;line-height:1;}.brushControl input[type="range"]{height:24px!important;margin:0}.brushControl span{font-size:11px;color:#64748b;white-space:nowrap;}
+.formatButton{width:38px;font-family:Georgia,serif;font-size:16px;}
+.checkControl{display:flex;align-items:center;gap:5px;min-height:38px;padding:0 7px;border:1px solid var(--border);border-radius:6px;white-space:nowrap;}
+.exportButton{background:#15803d!important;color:white!important;border-color:#15803d!important;}
+.layout{grid-template-columns:220px minmax(280px,1fr) 300px;min-height:0;}
+.editorPanel{min-width:0;min-height:0;padding:18px;background-color:#e8edf4;background-image:radial-gradient(#cbd5e1 1px,transparent 1px);background-size:18px 18px;}
+.editorPanel canvas{max-width:none!important;max-height:none!important;width:auto!important;height:auto!important;box-shadow:0 10px 30px rgba(15,23,42,.16);background:transparent;}
+.editorPanel .canvas-container{position:relative!important;max-width:100%;max-height:100%;line-height:0;}
+.editorPanel .lower-canvas,.editorPanel .upper-canvas{position:absolute!important;left:0!important;top:0!important;}
+.sidebar{width:auto;box-shadow:none;}
+.previewPanel{padding:12px;box-shadow:none;}
+#dropZone{margin:10px;padding:15px 10px;border-radius:6px;background:rgba(37,99,235,.05);}
+.thumbnail{border-radius:6px;border-width:2px;background:#e5e7eb;}
+.thumbRemove{width:32px;height:32px;padding:0;border-radius:50%;opacity:.9;}
+#pdfPreview{display:flex;flex-direction:column;align-items:stretch;gap:8px;}
+.pdf-preview-canvas{max-height:520px;object-fit:contain;}
+.cropperContent{border-radius:8px;color:#111827;}
+.loadingOverlay{backdrop-filter:blur(2px);}
+
+@media (max-width:1024px){
+.layout{grid-template-columns:190px minmax(280px,1fr) 250px;}
+.toolbar{max-height:100px;}
+.brand span{display:none;}
+}
+
+@media (max-width:768px){
+body{height:100dvh;}
+.appHeader{min-height:52px;height:auto;padding:6px 10px;}
+.brand{font-size:16px;}.brand span{display:inline;font-size:10px;}
+.headerActions{gap:6px;margin-left:auto}.uploadButton{min-height:40px;padding:0 10px;font-size:13px;}
+.exportGroup{order:3;flex:1 1 100%;padding-right:0;border-right:0;}
+.headerActions #btnToggleTheme{display:none;}
+.toolbar{height:58px;min-height:58px;max-height:58px;padding:7px 8px;align-items:center;overflow-x:auto;scrollbar-width:none;}
+.toolbar::-webkit-scrollbar{display:none;}
+.toolGroup{height:44px;border-right:0;padding-right:6px;}
+.exportGroup{height:auto;}
+.toolbar button,.uploadButton,.toolbar select,.toolbar input[type="number"],.toolbar input[type="text"]{min-height:44px;}
+.toolbar input[type="color"]{height:44px;width:44px;}
+.toolbar input[type="range"]{width:70px;height:44px;}
+.toolbar #fontSize{width:58px}.toolbar #fontFamily{min-width:104px}.toolbar #marginInput{width:58px}.toolbar #fileName{width:100px}.toolbar #pdfMode{min-width:130px}.toolbar #pdfQuality{min-width:85px;}
+.exportGroup #marginInput{width:58px}.exportGroup #fileName{width:100px}.exportGroup #pdfMode{min-width:130px}.exportGroup #pdfQuality{min-width:85px;}
+.panelToggle{display:none!important;}
+.layout{display:block;position:relative;flex:1;overflow:hidden;}
+.editorPanel{width:100%;height:100%;padding:8px 8px 76px;align-items:flex-start;overflow:auto;background-size:14px 14px;}
+.editorPanel canvas{max-height:none!important;max-width:none!important;width:auto!important;height:auto!important;}
+.sidebar{position:fixed!important;left:0;top:110px!important;bottom:64px;width:min(280px,84vw)!important;z-index:700!important;transform:translateX(-105%)!important;transition:transform .24s ease;box-shadow:10px 0 30px rgba(15,23,42,.24)!important;}
+.sidebar.mobile-open{transform:translateX(0)!important;}.sidebar.hidden{display:flex;transform:translateX(-105%)!important;}
+.previewPanel{position:fixed!important;right:0;top:110px!important;bottom:64px;width:min(320px,92vw)!important;z-index:700!important;transform:translateX(105%)!important;transition:transform .24s ease;box-shadow:-10px 0 30px rgba(15,23,42,.24)!important;}
+.previewPanel.mobile-open{transform:translateX(0)!important;}.previewPanel.hidden{display:block;transform:translateX(105%)!important;}
+.mobileFAB{bottom:10px!important;height:48px!important;border-radius:24px;background:var(--panel);border:1px solid var(--border);box-shadow:0 8px 24px rgba(15,23,42,.18);padding:4px;}
+.mobileFAB button{height:40px;border:0;border-radius:20px;padding:0 14px;background:transparent;color:var(--text);}
+.cropperContent{width:min(94vw,900px);padding:12px;max-height:82vh;}.cropperContent img{max-height:60vh;object-fit:contain;}
+#storageWarning{bottom:68px;}
+}
+
+@media (max-width:480px){
+.brand strong{font-size:15px}.brand span{display:none}
+.toolbar{scroll-snap-type:x proximity}.toolGroup{scroll-snap-align:start}.exportGroup #fileName{width:92px}
+.editorPanel{padding-left:6px;padding-right:6px}.mobileFAB{gap:2px!important;width:176px}.mobileFAB button{width:82px;font-size:13px}
+}
+
+@media (pointer:coarse){
+.toolbar button,.toolbar select,.toolbar input,.uploadButton{min-height:44px!important}
+}
+</style>
+</head>
+
+<body>
+
+<header class="appHeader">
+ <div class="brand"><strong>Image to PDF</strong><span>Editor</span></div>
+  <div class="toolGroup exportGroup" aria-label="PDF settings">
+  <button id="toggleImagesPanel" class="toolButton panelToggle">Images</button>
+  <button id="togglePreviewPanel" class="toolButton panelToggle">Preview</button>
+  <select id="pdfMode" title="Page format" aria-label="Page format"><option value="portrait">A4 Portrait</option><option value="landscape">A4 Landscape</option><option value="original">Original size</option></select>
+  <label class="checkControl"><input type="checkbox" id="fitToPage" checked> Fit</label>
+  <select id="pdfQuality" title="Export quality" aria-label="Export quality"><option value="1">Low</option><option value="2">Medium</option><option value="4" selected>High</option></select>
+  <input type="number" id="marginInput" value="10" min="0" title="Margin in mm" aria-label="Margin in mm">
+  <input type="text" id="fileName" value="document" placeholder="PDF name" aria-label="PDF filename">
+  <button id="btnGeneratePdf" class="toolButton exportButton">Download PDF</button>
+ </div>
+ <div class="headerActions">
+  <label class="uploadButton" for="imageUpload">Add images</label>
+  <input type="file" id="imageUpload" multiple accept=".jpg,.jpeg,.png,.webp" />
+  <button id="btnToggleTheme" class="iconButton" title="Toggle theme" aria-label="Toggle theme">Theme</button>
+ </div>
+</header>
+
+<div class="toolbar">
+ <div class="toolGroup" aria-label="Text controls">
+  <button id="btnText" class="toolButton primary">Text</button>
+  <input type="number" id="fontSize" value="30" min="8" max="200" title="Font size" aria-label="Font size">
+  <select id="fontFamily" title="Font family" aria-label="Font family">
+   <option value="Arial">Arial</option><option value="Verdana">Verdana</option><option value="Georgia">Georgia</option><option value="Times New Roman">Times</option><option value="Courier New">Courier</option>
+  </select>
+  <button id="btnBold" class="formatButton" title="Bold" aria-label="Bold">B</button>
+  <button id="btnItalic" class="formatButton" title="Italic" aria-label="Italic">I</button>
+ </div>
+
+ <div class="toolGroup" aria-label="Drawing tools">
+  <button id="btnDraw" class="toolButton">Pen</button>
+  <button id="btnErase" class="toolButton">Erase</button>
+  <button id="btnRect" class="toolButton">Rect</button>
+  <button id="btnCircle" class="toolButton">Circle</button>
+  <button id="btnLine" class="toolButton">Line</button>
+  <input type="color" id="colorPicker" value="#ff0000" title="Color" aria-label="Color">
+  <div class="brushControl">
+   <input type="range" id="brushSize" min="1" max="50" value="3" title="Brush size" aria-label="Brush size">
+   <span id="brushSizeValue">Brush 3 px</span>
+  </div>
+ </div>
+
+ <div class="toolGroup" aria-label="Edit actions">
+  <button id="btnUndo" class="iconButton" title="Undo" aria-label="Undo">Undo</button>
+  <button id="btnRedo" class="iconButton" title="Redo" aria-label="Redo">Redo</button>
+  <button id="btnBringFront" class="iconButton" title="Bring to front" aria-label="Bring to front">Front</button>
+  <button id="btnSendBack" class="iconButton" title="Send to back" aria-label="Send to back">Back</button>
+  <button id="btnRotateLeft" class="iconButton" title="Rotate left" aria-label="Rotate left">Rotate L</button>
+  <button id="btnRotateRight" class="iconButton" title="Rotate right" aria-label="Rotate right">Rotate R</button>
+  <button id="btnZoomIn" class="iconButton" title="Zoom in" aria-label="Zoom in">+</button>
+  <button id="btnZoomOut" class="iconButton" title="Zoom out" aria-label="Zoom out">−</button>
+  <button id="btnCrop" class="toolButton">Crop</button>
+  <button id="btnReset" class="toolButton">Reset</button>
+  <button id="btnSaveImage" class="toolButton">PNG</button>
+  <button id="btnClearAll" class="toolButton danger">Clear</button>
+ </div>
+
+</div>
+
+<div class="layout">
+
+<div class="sidebar">
+
+<div id="dropZone">
+Drag &amp; Drop Images
+</div>
+
+<div id="thumbnailContainer"></div>
+
+</div>
+
+<div class="editorPanel">
+
+<canvas id="editorCanvas"></canvas>
+
+</div>
+
+<div class="previewPanel">
+
+<div class="panelTitle">
+PDF Preview
+</div>
+
+<div
+style="
+display:flex;
+gap:10px;
+align-items:center;
+margin-bottom:10px;
+"
+>
+
+<button id="prevPage">
+◀
+</button>
+
+<span id="pageIndicator">
+1 / 1
+</span>
+
+<button id="nextPage">
+▶
+</button>
+
+</div>
+
+<div id="pdfStats"></div>
+
+<div id="pdfPreview"></div>
+
+</div>
+
+</div>
+
+<div class="cropperModal" id="cropperModal">
+
+<div class="cropperContent">
+
+<img id="cropImage">
+
+<br><br>
+
+<button id="applyCrop">
+Apply Crop
+</button>
+
+<button id="closeCrop">
+Close
+</button>
+
+</div>
+
+</div>
+
+<div class="loadingOverlay" id="loadingOverlay">
+<div class="spinner"></div>
+</div>
+
+<div id="storageWarning" role="status" aria-live="polite"></div>
+
+<div
+class="mobileFAB"
+style="
+position:fixed;
+bottom:20px;
+left:50%;
+transform:translateX(-50%);
+z-index:1000;
+gap:10px;
+"
+>
+
+<button id="toggleThumbs">
+Images
+</button>
+
+<button id="togglePreview">
+Preview
+</button>
+
+</div>
+
+<script>
+
+document
+.getElementById("toggleThumbs")
+.addEventListener("click",()=>{
+
+document
+.querySelector(".sidebar")
+.classList.toggle("mobile-open");
+
+});
+
+document
+.getElementById("togglePreview")
+.addEventListener("click",()=>{
+
+document
+.querySelector(".previewPanel")
+.classList.toggle("mobile-open");
+
+});
+
+
+/* =====================================================
+   APPLICATION STATE
+===================================================== */
+
+const canvas = new fabric.Canvas(
+"editorCanvas",
+{
+preserveObjectStacking:true,
+selection:true,
+allowTouchScrolling:false
+}
+);
+
+if(fabric.Text){ fabric.Text.prototype.textBaseline = "alphabetic"; }
+if(fabric.IText){ fabric.IText.prototype.textBaseline = "alphabetic"; }
+
+try{
+ const baselineDescriptor = Object.getOwnPropertyDescriptor(CanvasRenderingContext2D.prototype, "textBaseline");
+ if(baselineDescriptor && baselineDescriptor.configurable){
+  Object.defineProperty(CanvasRenderingContext2D.prototype, "textBaseline", {
+   get: baselineDescriptor.get,
+   set(value){
+    baselineDescriptor.set.call(this, value === "alphabetical" ? "alphabetic" : value);
+   },
+   configurable:true,
+   enumerable:baselineDescriptor.enumerable
+  });
+ }
+}catch(error){
+ console.warn("Canvas text baseline compatibility setup failed", error);
+}
+
+let images = [];
+let currentImageIndex = -1;
+
+let undoStack = [];
+let redoStack = [];
+
+let currentScale = 1;
+let cropper = null;
+let isLoadingCanvas = false;
+
+/* =====================================================
+   ELEMENT REFERENCES
+===================================================== */
+
+const uploadInput =
+document.getElementById("imageUpload");
+
+const thumbContainer =
+document.getElementById("thumbnailContainer");
+
+const dropZone =
+document.getElementById("dropZone");
+
+const loadingOverlay =
+document.getElementById("loadingOverlay");
+
+/* =====================================================
+   LOADING
+===================================================== */
+
+function showLoading(){
+
+loadingOverlay.style.display="flex";
+
+}
+
+function hideLoading(){
+
+loadingOverlay.style.display="none";
+
+}
+
+/* =====================================================
+   CANVAS HELPERS
+===================================================== */
+
+function clearCanvas(){
+
+canvas.clear();
+canvas.setWidth(window.innerWidth < 768 ? Math.min(window.innerWidth - 24, 360) : 800);
+canvas.setHeight(window.innerWidth < 768 ? 520 : 600);
+canvas.setBackgroundColor("#ffffff", canvas.renderAll.bind(canvas));
+canvas.renderAll();
+
+}
+
+function saveCanvasState(){
+
+if(currentImageIndex < 0 || isLoadingCanvas) return;
+
+const editableObjects = canvas.getObjects()
+.filter(object => object.name !== "editorSource")
+.map(object => object.toObject(["name"]));
+
+images[currentImageIndex].canvasJson = JSON.stringify({
+ version:canvas.version,
+ objects:editableObjects
+});
+
+saveSession();
+
+}
+
+function loadCanvasState(index){
+
+if(index < 0) return;
+
+isLoadingCanvas = true;
+const imageObj = images[index];
+canvas.clear();
+
+fabric.Image.fromURL(
+imageObj.originalData,
+(img)=>{
+ if(!img){
+  isLoadingCanvas = false;
+  clearCanvas();
+  return;
+ }
+
+ const panel = document.querySelector(".editorPanel");
+ const panelRect = panel ? panel.getBoundingClientRect() : null;
+ const maxW = Math.max(240, (panelRect?.width || window.innerWidth) - 36);
+ const maxH = Math.max(180, (panelRect?.height || window.innerHeight) - 36);
+ const fitScale = Math.min(maxW / img.width, maxH / img.height, 1);
+ const scale = Math.max(0.05, fitScale);
+
+ currentScale = scale;
+ img.set({
+  name:"editorSource",
+  originX:"left",
+  originY:"top",
+  left:0,
+  top:0,
+  scaleX:scale,
+  scaleY:scale,
+  selectable:false,
+  evented:false,
+  excludeFromExport:false
+ });
+
+ canvas.setWidth(Math.round(img.width * scale));
+ canvas.setHeight(Math.round(img.height * scale));
+ canvas.setBackgroundColor("", canvas.renderAll.bind(canvas));
+
+ const applyImage = ()=>{
+  historyRecording = false;
+  const existingSources = canvas.getObjects().filter(object => object.name === "editorSource");
+  existingSources.forEach(object => canvas.remove(object));
+  canvas.add(img);
+  canvas.sendToBack(img);
+  canvas.discardActiveObject();
+  canvas.requestRenderAll();
+  historyRecording = true;
+  isLoadingCanvas = false;
+  undoStack = [getCanvasSnapshot()];
+  redoStack = [];
+ };
+
+ if(imageObj.canvasJson){
+  canvas.loadFromJSON(imageObj.canvasJson, ()=>{
+   applyImage();
+   canvas.renderAll();
+  });
+ }else{
+  applyImage();
+ }
+
+},
+null,
+{crossOrigin:"anonymous"}
+);
+
+}
+
+/* =====================================================
+   FILE READER
+===================================================== */
+
+function readFileAsDataURL(file){
+
+return new Promise((resolve,reject)=>{
+
+const reader =
+new FileReader();
+
+reader.onload =
+()=>resolve(reader.result);
+
+reader.onerror =
+()=>reject();
+
+reader.readAsDataURL(file);
+
+});
+
+}
+
+/* =====================================================
+   ADD FILES
+===================================================== */
+
+async function addImages(files){
+
+showLoading();
+let rejected = 0;
+const firstNewIndex = images.length;
+
+for(const file of files){
+
+if(!/^image\/(jpeg|png|webp)$/i.test(file.type)){
+ rejected++;
+ continue;
+}
+
+if(file.size > 25 * 1024 * 1024){
+ rejected++;
+ continue;
+}
+
+const base64 = await readFileAsDataURL(file);
+const decoded = await new Promise((resolve)=>{
+ const probe = new Image();
+ probe.onload = ()=>resolve(probe.naturalWidth > 0 ? probe : null);
+ probe.onerror = ()=>resolve(null);
+ probe.src = base64;
+});
+
+if(!decoded){
+ rejected++;
+ continue;
+}
+
+if(decoded.naturalWidth * decoded.naturalHeight > 80_000_000){
+ rejected++;
+ continue;
+}
+
+images.push({
+
+id:Date.now() + Math.random(),
+
+name:file.name,
+
+originalData:base64,
+
+canvasJson:null
+
+});
+
+}
+
+renderThumbnailPanel();
+
+if(images.length > firstNewIndex){
+
+loadImage(firstNewIndex);
+
+}
+
+saveSession();
+triggerPdfRefresh();
+
+if(rejected){
+ alert(rejected + " file(s) were rejected. Use JPG, PNG or WebP files under 25 MB.");
+}
+
+hideLoading();
+
+}
+
+/* =====================================================
+   LOAD IMAGE
+===================================================== */
+
+function loadImage(index){
+
+if(index < 0 || index >= images.length) return;
+
+if(currentImageIndex !== index && currentImageIndex >= 0){
+ saveCanvasState();
+}
+
+currentImageIndex = index;
+undoStack = [];
+redoStack = [];
+
+loadCanvasState(index);
+
+highlightActiveThumbnail();
+
+undoStack.push(JSON.stringify(canvas.toJSON()));
+
+}
+
+/* =====================================================
+   THUMBNAILS
+===================================================== */
+
+function renderThumbnailPanel(){
+
+thumbContainer.innerHTML = "";
+
+images.forEach((image,index)=>{
+
+const wrapper =
+document.createElement("div");
+
+wrapper.className =
+"thumbnail";
+
+wrapper.dataset.index =
+index;
+
+const img =
+document.createElement("img");
+
+img.src =
+image.originalData;
+
+const removeBtn =
+document.createElement("button");
+
+removeBtn.className =
+"thumbRemove";
+
+removeBtn.innerText =
+"×";
+
+removeBtn.onclick = (e)=>{
+
+e.stopPropagation();
+
+removeImage(index);
+
+};
+
+wrapper.onclick = ()=>{
+
+loadImage(index);
+
+};
+
+wrapper.appendChild(img);
+wrapper.appendChild(removeBtn);
+
+thumbContainer.appendChild(
+wrapper
+);
+
+});
+
+highlightActiveThumbnail();
+
+}
+
+/* =====================================================
+   HIGHLIGHT THUMB
+===================================================== */
+
+function highlightActiveThumbnail(){
+
+document
+.querySelectorAll(".thumbnail")
+.forEach((thumb,index)=>{
+
+thumb.classList.toggle(
+"active",
+index === currentImageIndex
+);
+
+});
+
+}
+
+/* =====================================================
+   REMOVE IMAGE
+===================================================== */
+
+function removeImage(index){
+
+const removedCurrent = index === currentImageIndex;
+const previousIndex = currentImageIndex;
+
+images.splice(index,1);
+
+if(!images.length){
+
+currentImageIndex = -1;
+undoStack = [];
+redoStack = [];
+clearCanvas();
+
+}else if(removedCurrent){
+
+currentImageIndex = Math.min(index, images.length - 1);
+loadImage(currentImageIndex);
+
+}else if(index < previousIndex){
+
+currentImageIndex = previousIndex - 1;
+loadImage(currentImageIndex);
+
+}
+
+renderThumbnailPanel();
+
+saveSession();
+triggerPdfRefresh();
+
+}
+
+/* =====================================================
+   FILE INPUT
+===================================================== */
+
+uploadInput.addEventListener(
+"change",
+(e)=>{
+
+addImages(
+[
+...e.target.files
+]
+);
+
+e.target.value = "";
+
+}
+);
+
+/* =====================================================
+   DRAG DROP
+===================================================== */
+
+dropZone.addEventListener(
+"dragover",
+(e)=>{
+
+e.preventDefault();
+
+dropZone.style.borderColor =
+"#2563eb";
+
+}
+);
+
+dropZone.addEventListener(
+"dragleave",
+()=>{
+
+dropZone.style.borderColor =
+"#999";
+
+}
+);
+
+dropZone.addEventListener(
+"drop",
+(e)=>{
+
+e.preventDefault();
+
+dropZone.style.borderColor =
+"#999";
+
+addImages(
+[
+...e.dataTransfer.files
+]
+);
+
+}
+);
+
+/* =====================================================
+   SORTABLE THUMBNAILS
+===================================================== */
+
+new Sortable(
+thumbContainer,
+{
+animation:150,
+
+onEnd:(evt)=>{
+
+const selectedImage =
+currentImageIndex >= 0
+? images[currentImageIndex]
+: null;
+
+const moved =
+images.splice(
+evt.oldIndex,
+1
+)[0];
+
+images.splice(
+evt.newIndex,
+0,
+moved
+);
+
+currentImageIndex =
+selectedImage
+? images.findIndex(image => image.id === selectedImage.id)
+: evt.newIndex;
+
+renderThumbnailPanel();
+
+highlightActiveThumbnail();
+
+saveSession();
+triggerPdfRefresh();
+
+}
+}
+);
+
+/* =====================================================
+   LOCAL STORAGE
+===================================================== */
+
+const SESSION_DB = "imagePdfEditorDB";
+const SESSION_STORE = "sessions";
+
+function openSessionDatabase(){
+ return new Promise((resolve,reject)=>{
+  if(!window.indexedDB){ reject(new Error("IndexedDB unavailable")); return; }
+  const request = indexedDB.open(SESSION_DB,1);
+  request.onupgradeneeded = ()=>{
+   const db=request.result;
+   if(!db.objectStoreNames.contains(SESSION_STORE)) db.createObjectStore(SESSION_STORE);
+  };
+  request.onsuccess = ()=>resolve(request.result);
+  request.onerror = ()=>reject(request.error);
+ });
+}
+
+async function readSession(){
+ const db=await openSessionDatabase();
+ return new Promise((resolve,reject)=>{
+  const transaction=db.transaction(SESSION_STORE,"readonly");
+  const request=transaction.objectStore(SESSION_STORE).get("current");
+  request.onsuccess=()=>resolve(request.result||null);
+  request.onerror=()=>reject(request.error);
+  transaction.oncomplete=()=>db.close();
+ });
+}
+
+async function writeSession(){
+ const db=await openSessionDatabase();
+ return new Promise((resolve,reject)=>{
+  const transaction=db.transaction(SESSION_STORE,"readwrite");
+  transaction.objectStore(SESSION_STORE).put(images,"current");
+  transaction.oncomplete=()=>{db.close();resolve();};
+  transaction.onerror=()=>reject(transaction.error);
+ });
+}
+
+async function clearStoredSession(){
+ const db=await openSessionDatabase();
+ await new Promise((resolve,reject)=>{
+  const transaction=db.transaction(SESSION_STORE,"readwrite");
+  transaction.objectStore(SESSION_STORE).delete("current");
+  transaction.oncomplete=()=>{db.close();resolve();};
+  transaction.onerror=()=>reject(transaction.error);
+ });
+ localStorage.removeItem("imagePdfEditorSession");
+}
+
+let sessionSaveTimer=null;
+
+function saveSession(){
+ clearTimeout(sessionSaveTimer);
+ sessionSaveTimer=setTimeout(async ()=>{
+  try{
+   await writeSession();
+   const warning=document.getElementById("storageWarning");
+   if(warning) warning.style.display="none";
+  }catch(err){
+   console.warn("Could not save browser session",err);
+   const warning=document.getElementById("storageWarning");
+   if(warning){
+    warning.textContent="Could not save this editing session. Download the PDF before closing the page.";
+    warning.style.display="block";
+   }
+  }
+ },300);
+}
+
+async function restoreSession(){
+ try{
+  let saved=await readSession();
+  if(!saved){
+   const legacy=localStorage.getItem("imagePdfEditorSession");
+   if(legacy){
+    try{ saved=JSON.parse(legacy); }catch(error){ console.error(error); }
+   }
+  }
+  if(Array.isArray(saved)&&saved.length){
+   images=saved;
+   renderThumbnailPanel();
+   loadImage(0);
+   if(!await readSession()) await writeSession();
+   localStorage.removeItem("imagePdfEditorSession");
+  }
+ }catch(err){
+  console.error("Could not restore browser session",err);
+ }
+}
+
+restoreSession();
+
+if(currentImageIndex < 0){
+ clearCanvas();
+}
+
+const btnClearAll = document.getElementById("btnClearAll");
+
+btnClearAll.addEventListener("click", ()=>{
+ if(!images.length){
+  return;
+ }
+
+ if(!confirm("Remove all images and edits?")){
+  return;
+ }
+
+ images = [];
+ currentImageIndex = -1;
+ undoStack = [];
+ redoStack = [];
+ clearCanvas();
+ renderThumbnailPanel();
+ pdfPreview.innerHTML = "";
+ pdfStats.innerHTML = "";
+ pageIndicator.innerText = "1 / 1";
+ currentPdfDocument = null;
+ latestPdfBlob = null;
+ latestPdfBytes = null;
+ clearStoredSession().catch(error => console.error(error));
+});
+
+/* =====================================================
+   AUTO SAVE
+===================================================== */
+
+canvas.on(
+"object:added",
+saveCanvasState
+);
+
+canvas.on(
+"object:modified",
+saveCanvasState
+);
+
+canvas.on(
+"object:removed",
+saveCanvasState
+);
+
+/* =====================================================
+   WINDOW RESIZE
+===================================================== */
+
+window.addEventListener(
+"resize",
+()=>{
+
+if(
+currentImageIndex >= 0
+){
+
+loadImage(
+currentImageIndex
+);
+
+}
+
+}
+);
+
+
+/* =====================================================
+   TOOL REFERENCES
+===================================================== */
+
+const btnText =
+document.getElementById("btnText");
+
+const btnDraw =
+document.getElementById("btnDraw");
+
+const btnErase =
+document.getElementById("btnErase");
+
+const btnUndo =
+document.getElementById("btnUndo");
+
+const btnRedo =
+document.getElementById("btnRedo");
+
+const btnTheme =
+document.getElementById("btnToggleTheme");
+
+const colorPicker =
+document.getElementById("colorPicker");
+
+const brushSize =
+document.getElementById("brushSize");
+
+/* =====================================================
+   HISTORY SYSTEM
+===================================================== */
+
+let historyRecording = true;
+
+function getCanvasSnapshot(){
+ if(isLoadingCanvas) return JSON.stringify({version:canvas.version,objects:[]});
+ const editableObjects = canvas.getObjects()
+  .filter(object => object.name !== "editorSource")
+  .map(object => object.toObject(["name"]));
+ return JSON.stringify({version:canvas.version,objects:editableObjects});
+}
+
+function saveHistory(){
+ if(!historyRecording || currentImageIndex < 0) return;
+
+ const snapshot = getCanvasSnapshot();
+ if(undoStack[undoStack.length - 1] === snapshot) return;
+
+ undoStack.push(snapshot);
+ if(undoStack.length > 50) undoStack.shift();
+ redoStack.length = 0;
+}
+
+canvas.on("object:added", saveHistory);
+canvas.on("object:modified", saveHistory);
+canvas.on("path:created", saveHistory);
+canvas.on("text:changed", ()=>{ saveCanvasState(); saveHistory(); });
+canvas.on("mouse:up", ()=>{ saveCanvasState(); });
+
+function restoreHistoryState(state, targetObjects, sourceImage){
+ const targetNames = targetObjects.map(object => `${object.type}:${object.name || ""}:${object.text || ""}`);
+ canvas.loadFromJSON(state, ()=>{
+  canvas.getObjects().slice().forEach(object => {
+   const fingerprint = `${object.type}:${object.name || ""}:${object.text || ""}`;
+   if(!targetNames.includes(fingerprint)) canvas.remove(object);
+  });
+  if(sourceImage){
+   canvas.add(sourceImage);
+   canvas.sendToBack(sourceImage);
+  }
+  canvas.renderAll();
+  saveCanvasState();
+  historyRecording = true;
+ });
+}
+
+/* =====================================================
+   UNDO
+===================================================== */
+
+function undo(){
+ if(undoStack.length < 2) return;
+
+ historyRecording = false;
+ const currentState = undoStack.pop();
+ const currentCount = (JSON.parse(currentState).objects || []).length;
+ let previousIndex = undoStack.length - 1;
+
+ while(previousIndex >= 0){
+  const candidate = (JSON.parse(undoStack[previousIndex]).objects || []).length;
+  if(candidate < currentCount) break;
+  previousIndex--;
+ }
+
+ if(previousIndex < 0){
+  historyRecording = true;
+  undoStack.push(currentState);
+  return;
+ }
+
+ redoStack.push(currentState);
+ undoStack = undoStack.slice(0, previousIndex + 1);
+ const previousState = undoStack[previousIndex];
+ const targetObjects = (JSON.parse(previousState).objects || []);
+ const sourceImage = canvas.getObjects().find(object => object.name === "editorSource");
+ restoreHistoryState(previousState, targetObjects, sourceImage);
+}
+
+btnUndo.addEventListener("click", undo);
+
+/* =====================================================
+   REDO
+===================================================== */
+
+function redo(){
+ if(!redoStack.length) return;
+
+ historyRecording = false;
+ let nextState = redoStack.pop();
+
+ while(redoStack.length && redoStack[redoStack.length - 1] === nextState){
+  nextState = redoStack.pop();
+ }
+
+ undoStack.push(nextState);
+
+ const targetObjects = (JSON.parse(nextState).objects || []);
+ const sourceImage = canvas.getObjects().find(object => object.name === "editorSource");
+ restoreHistoryState(nextState, targetObjects, sourceImage);
+}
+
+btnRedo.addEventListener("click", redo);
+
+/* =====================================================
+   TEXT TOOL
+===================================================== */
+
+function addText(){
+
+canvas.isDrawingMode = false;
+
+const fontSize = Math.max(8, parseInt(fontSizeInput?.value, 10) || 30);
+const text =
+new fabric.IText("Type here", {
+left:canvas.getWidth() / 2,
+top:canvas.getHeight() / 2,
+originX:"center",
+originY:"center",
+fontSize,
+fontFamily:fontFamily?.value || "Arial",
+fill:colorPicker.value,
+editable:true,
+selectable:true,
+textAlign:"center"
+});
+
+canvas.add(text);
+canvas.setActiveObject(text);
+canvas.renderAll();
+
+text.enterEditing();
+text.selectAll();
+text.setSelectionStyles({});
+canvas.renderAll();
+
+saveCanvasState();
+saveHistory();
+
+}
+
+btnText.addEventListener(
+"click",
+addText
+);
+
+/* =====================================================
+   COLOR CHANGES
+===================================================== */
+
+colorPicker.addEventListener(
+"change",
+()=>{
+
+const active =
+canvas.getActiveObject();
+
+if(active){
+
+if(
+active.type === "i-text"
+||
+active.type === "textbox"
+){
+
+active.set(
+"fill",
+colorPicker.value
+);
+
+}
+
+else{
+
+active.set(
+"stroke",
+colorPicker.value
+);
+
+}
+
+canvas.renderAll();
+
+saveCanvasState();
+
+}
+
+if(
+canvas.freeDrawingBrush
+){
+
+canvas.freeDrawingBrush.color =
+colorPicker.value;
+
+}
+
+}
+);
+
+/* =====================================================
+   DRAW TOOL
+===================================================== */
+
+function activatePen(){
+
+canvas.isDrawingMode = true;
+
+canvas.freeDrawingBrush.color =
+colorPicker.value;
+
+canvas.freeDrawingBrush.width =
+parseInt(
+brushSize.value
+);
+
+}
+
+btnDraw.addEventListener(
+"click",
+activatePen
+);
+
+/* =====================================================
+   ERASER TOOL
+===================================================== */
+
+function activateEraser(){
+
+canvas.isDrawingMode = true;
+
+if(typeof fabric.EraserBrush === "function"){
+ canvas.freeDrawingBrush = new fabric.EraserBrush(canvas);
+}else{
+ canvas.freeDrawingBrush = new fabric.PencilBrush(canvas);
+ canvas.freeDrawingBrush.color = "#ffffff";
+}
+
+canvas.freeDrawingBrush.width =
+parseInt(
+brushSize.value,
+10
+) * 2;
+
+}
+
+btnErase.addEventListener(
+"click",
+activateEraser
+);
+
+/* =====================================================
+   BRUSH SIZE
+===================================================== */
+
+brushSize.addEventListener(
+"input",
+()=>{
+
+const size = parseInt(brushSize.value, 10);
+
+if(
+canvas.freeDrawingBrush
+){
+
+canvas.freeDrawingBrush.width = size;
+
+}
+
+const label = document.getElementById("brushSizeValue");
+if(label) label.textContent = `Brush ${size} px`;
+
+}
+);
+
+/* =====================================================
+   EXIT DRAW MODE
+===================================================== */
+
+canvas.on(
+"selection:created",
+()=>{
+
+canvas.isDrawingMode = false;
+
+}
+);
+
+canvas.on(
+"selection:updated",
+()=>{
+
+canvas.isDrawingMode = false;
+
+}
+);
+
+/* =====================================================
+   DELETE OBJECT
+===================================================== */
+
+function deleteSelected(){
+
+const active =
+canvas.getActiveObject();
+
+if(!active){
+return;
+}
+saveHistory();canvas.remove(
+active
+);
+
+canvas.discardActiveObject();
+
+canvas.renderAll();
+
+saveCanvasState();
+
+}
+
+document.addEventListener(
+"keydown",
+(e)=>{
+
+if(
+e.key === "Delete"
+||
+e.key === "Backspace"
+){
+
+const target =
+document.activeElement;
+
+if(
+target.tagName === "INPUT"
+||
+target.tagName === "TEXTAREA"
+){
+return;
+}
+
+deleteSelected();
+
+}
+
+}
+);
+
+/* =====================================================
+   SHORTCUTS
+===================================================== */
+
+document.addEventListener(
+"keydown",
+(e)=>{
+
+if(
+e.ctrlKey
+&&
+e.key.toLowerCase() === "z"
+){
+
+e.preventDefault();
+
+undo();
+
+}
+
+if(
+e.ctrlKey
+&&
+e.key.toLowerCase() === "y"
+){
+
+e.preventDefault();
+
+redo();
+
+}
+
+}
+);
+
+/* =====================================================
+   THEME TOGGLE
+===================================================== */
+
+function applyTheme(theme){
+
+if(
+theme === "dark"
+){
+
+document.body.classList.add(
+"dark"
+);
+
+}
+else{
+
+document.body.classList.remove(
+"dark"
+);
+
+}
+
+localStorage.setItem(
+"editorTheme",
+theme
+);
+
+}
+
+btnTheme.addEventListener(
+"click",
+()=>{
+
+const isDark =
+document.body.classList.contains(
+"dark"
+);
+
+applyTheme(
+isDark
+? "light"
+: "dark"
+);
+
+}
+);
+
+const savedTheme =
+localStorage.getItem(
+"editorTheme"
+);
+
+if(savedTheme){
+
+applyTheme(
+savedTheme
+);
+
+}
+
+/* =====================================================
+   MOBILE TOUCH IMPROVEMENTS
+===================================================== */
+
+canvas.upperCanvasEl.addEventListener(
+"touchstart",
+()=>{
+canvas.allowTouchScrolling = false;
+},
+{
+passive:true
+}
+);
+
+canvas.upperCanvasEl.addEventListener(
+"touchmove",
+()=>{
+canvas.allowTouchScrolling = false;
+},
+{
+passive:true
+}
+);
+
+/* =====================================================
+   INITIAL HISTORY SNAPSHOT
+===================================================== */
+
+undoStack.push(getCanvasSnapshot());
+
+
+/* =====================================================
+   TOOL REFERENCES
+===================================================== */
+
+const btnRect =
+document.getElementById("btnRect");
+
+const btnCircle =
+document.getElementById("btnCircle");
+
+const btnLine =
+document.getElementById("btnLine");
+
+const btnRotateLeft =
+document.getElementById("btnRotateLeft");
+
+const btnRotateRight =
+document.getElementById("btnRotateRight");
+
+const btnZoomIn =
+document.getElementById("btnZoomIn");
+
+const btnZoomOut =
+document.getElementById("btnZoomOut");
+
+const btnReset =
+document.getElementById("btnReset");
+
+const btnCrop =
+document.getElementById("btnCrop");
+
+const cropModal =
+document.getElementById("cropperModal");
+
+const cropImage =
+document.getElementById("cropImage");
+
+const applyCropBtn =
+document.getElementById("applyCrop");
+
+const closeCropBtn =
+document.getElementById("closeCrop");
+
+
+/* =====================================================
+   SHAPES
+===================================================== */
+
+btnRect.addEventListener(
+"click",
+()=>{
+
+canvas.isDrawingMode = false;
+
+const rect =
+new fabric.Rect({
+
+left:100,
+top:100,
+
+width:150,
+height:100,
+
+fill:"transparent",
+
+stroke:colorPicker.value,
+
+strokeWidth:3,
+
+rx:4,
+ry:4
+
+});
+
+saveHistory();
+canvas.add(rect);
+
+canvas.setActiveObject(rect);
+
+canvas.renderAll();
+
+saveCanvasState();
+
+}
+);
+
+btnCircle.addEventListener(
+"click",
+()=>{
+
+canvas.isDrawingMode = false;
+
+const circle =
+new fabric.Circle({
+
+left:120,
+top:120,
+
+radius:60,
+
+fill:"transparent",
+
+stroke:colorPicker.value,
+
+strokeWidth:3
+
+});
+
+saveHistory();
+canvas.add(circle);
+
+canvas.setActiveObject(circle);
+
+canvas.renderAll();
+
+saveCanvasState();
+
+}
+);
+
+btnLine.addEventListener(
+"click",
+()=>{
+
+canvas.isDrawingMode = false;
+
+const line =
+new fabric.Line(
+[
+50,
+50,
+250,
+200
+],
+{
+stroke:colorPicker.value,
+strokeWidth:4
+}
+);
+
+saveHistory();
+canvas.add(line);
+
+canvas.setActiveObject(line);
+
+canvas.renderAll();
+
+saveCanvasState();
+
+}
+);
+
+
+/* =====================================================
+   IMAGE ROTATION
+===================================================== */
+
+function rotateBackground(angle){
+
+if(currentImageIndex < 0){
+return;
+}
+
+const bg = canvas.backgroundImage;
+
+if(!bg){
+return;
+}
+
+bg.rotate(
+(bg.angle || 0) + angle
+);
+
+canvas.renderAll();
+
+saveCanvasState();
+
+}
+
+btnRotateLeft.addEventListener(
+"click",
+()=>{
+
+rotateBackground(-90);
+
+}
+);
+
+btnRotateRight.addEventListener(
+"click",
+()=>{
+
+rotateBackground(90);
+
+}
+);
+
+
+/* =====================================================
+   ZOOM
+===================================================== */
+
+function zoomCanvas(factor){
+
+let zoom =
+canvas.getZoom();
+
+zoom *= factor;
+
+if(zoom < 0.2){
+zoom = 0.2;
+}
+
+if(zoom > 5){
+zoom = 5;
+}
+
+canvas.setZoom(zoom);
+
+canvas.renderAll();
+
+}
+
+btnZoomIn.addEventListener(
+"click",
+()=>{
+
+zoomCanvas(1.2);
+
+}
+);
+
+btnZoomOut.addEventListener(
+"click",
+()=>{
+
+zoomCanvas(0.8);
+
+}
+);
+
+
+/* =====================================================
+   RESET ZOOM
+===================================================== */
+
+btnReset.addEventListener(
+"click",
+()=>{
+
+if(
+currentImageIndex < 0
+){
+return;
+}
+
+canvas.setViewportTransform(
+[1,0,0,1,0,0]
+);
+
+canvas.setZoom(1);
+
+loadImage(
+currentImageIndex
+);
+
+}
+);
+
+
+/* =====================================================
+   OPEN CROPPER
+===================================================== */
+
+btnCrop.addEventListener(
+"click",
+()=>{
+
+if(
+currentImageIndex < 0
+){
+return;
+}
+
+cropModal.style.display =
+"flex";
+
+cropImage.src =
+images[currentImageIndex]
+.originalData;
+
+setTimeout(()=>{
+
+if(cropper){
+
+cropper.destroy();
+
+}
+
+cropper =
+new Cropper(
+cropImage,
+{
+viewMode:1,
+dragMode:"move",
+responsive:true,
+autoCropArea:1
+}
+);
+
+},100);
+
+}
+);
+
+
+/* =====================================================
+   CLOSE CROP MODAL
+===================================================== */
+
+closeCropBtn.addEventListener(
+"click",
+()=>{
+
+cropModal.style.display =
+"none";
+
+if(cropper){
+
+cropper.destroy();
+
+cropper = null;
+
+}
+
+}
+);
+
+
+/* =====================================================
+   APPLY CROP
+===================================================== */
+
+applyCropBtn.addEventListener(
+"click",
+()=>{
+
+if(!cropper){
+return;
+}
+
+const croppedCanvas =
+cropper.getCroppedCanvas({
+
+imageSmoothingEnabled:true,
+
+imageSmoothingQuality:"high"
+
+});
+
+const croppedData =
+croppedCanvas.toDataURL(
+"image/png"
+);
+
+images[currentImageIndex]
+.originalData =
+croppedData;
+
+images[currentImageIndex]
+.canvasJson =
+null;
+
+cropper.destroy();
+
+cropper = null;
+
+cropModal.style.display =
+"none";
+
+loadImage(
+currentImageIndex
+);
+
+renderThumbnailPanel();
+
+saveSession();
+
+}
+);
+
+
+/* =====================================================
+   SAVE SHAPE COLOR CHANGES
+===================================================== */
+
+canvas.on(
+"selection:created",
+syncColorPicker
+);
+
+canvas.on(
+"selection:updated",
+syncColorPicker
+);
+
+function syncColorPicker(){
+
+const active =
+canvas.getActiveObject();
+
+if(!active){
+return;
+}
+
+if(typeof active.fill === "string" && /^#[0-9a-f]{6}$/i.test(active.fill)){
+ colorPicker.value = active.fill;
+}
+
+if(active.type === "i-text" || active.type === "textbox"){
+ const size = document.getElementById("fontSize");
+ const family = document.getElementById("fontFamily");
+ if(size) size.value = Math.round(active.fontSize || 30);
+ if(family && active.fontFamily) family.value = active.fontFamily;
+}
+
+}
+
+
+/* =====================================================
+   DOUBLE TAP DESELECT
+===================================================== */
+
+let lastTap = 0;
+
+canvas.upperCanvasEl
+.addEventListener(
+"touchend",
+()=>{
+
+const currentTime =
+new Date().getTime();
+
+const tapLength =
+currentTime - lastTap;
+
+if(
+tapLength < 350
+&&
+tapLength > 0
+){
+
+canvas.discardActiveObject();
+
+canvas.renderAll();
+
+}
+
+lastTap =
+currentTime;
+
+}
+);
+
+
+/* =====================================================
+   PERSIST EDITS
+===================================================== */
+
+canvas.on(
+"object:scaling",
+saveCanvasState
+);
+
+canvas.on(
+"object:moving",
+saveCanvasState
+);
+
+canvas.on(
+"object:rotating",
+saveCanvasState
+);
+
+canvas.on(
+"object:modified",
+saveCanvasState
+);
+
+
+/* =====================================================
+   PDF REFERENCES
+===================================================== */
+
+const btnGeneratePdf =
+document.getElementById(
+"btnGeneratePdf"
+);
+
+const pdfPreview =
+document.getElementById(
+"pdfPreview"
+);
+
+const pdfStats =
+document.getElementById(
+"pdfStats"
+);
+
+const pdfMode =
+document.getElementById(
+"pdfMode"
+);
+
+const marginInput =
+document.getElementById(
+"marginInput"
+);
+
+const fileNameInput =
+document.getElementById(
+"fileName"
+);
+
+let latestPdfBlob = null;
+let latestPdfBytes = null;
+
+/* =====================================================
+   BUILD IMAGE FROM EDITOR
+===================================================== */
+
+/* =====================================================
+   PDF GENERATION
+===================================================== */
+
+let previewGenerationId = 0;
+
+async function generatePdf(download = false, generationId = ++previewGenerationId){
+
+if(images.length === 0){
+ alert("Please upload images first");
+ return;
+}
+
+showLoading();
+
+try{
+ const { jsPDF } = window.jspdf;
+ const mode = pdfMode.value;
+ const margin = Math.max(0, parseFloat(marginInput.value) || 0);
+ let pdf = null;
+
+ for(let i = 0; i < images.length; i++){
+  const rendered = await buildImageForPdf(i);
+  const naturalWidthMm = rendered.width * 25.4 / 96;
+  const naturalHeightMm = rendered.height * 25.4 / 96;
+  let pageWidth;
+  let pageHeight;
+
+  if(mode === "original"){
+   pageWidth = Math.max(1, naturalWidthMm);
+   pageHeight = Math.max(1, naturalHeightMm);
+  }else if(mode === "landscape"){
+   pageWidth = 297;
+   pageHeight = 210;
+  }else{
+   pageWidth = 210;
+   pageHeight = 297;
+  }
+
+  if(i === 0){
+   pdf = mode === "original"
+    ? new jsPDF("p", "mm", [pageWidth, pageHeight])
+    : new jsPDF(mode === "landscape" ? "l" : "p", "mm", "A4");
+  }else{
+   pdf.addPage(mode === "original" ? [pageWidth, pageHeight] : "A4", mode === "landscape" ? "l" : "p");
+  }
+
+  pageWidth = pdf.internal.pageSize.getWidth();
+  pageHeight = pdf.internal.pageSize.getHeight();
+
+  const maxMargin = Math.max(0, Math.min(pageWidth, pageHeight) / 2 - 0.1);
+  const safeMargin = Math.min(margin, maxMargin);
+
+  const placement = calculateImagePlacement(
+   naturalWidthMm,
+   naturalHeightMm,
+   pageWidth,
+   pageHeight,
+   safeMargin
+  );
+
+  pdf.addImage(rendered.dataUrl, "JPEG", placement.x, placement.y, placement.width, placement.height, undefined, "FAST");
+ }
+
+ if(!download && generationId !== previewGenerationId){
+  return;
+ }
+
+ latestPdfBytes = pdf.output("arraybuffer");
+ latestPdfBlob = new Blob([latestPdfBytes], {type:"application/pdf"});
+ updatePdfStats(pdf, latestPdfBlob);
+ await renderPdfPreview(latestPdfBytes);
+
+ if(download){
+  const fileName = (fileNameInput.value || "document")
+   .trim()
+   .replace(/\.pdf$/i, "")
+   .replace(/[\\/:*?"<>|]+/g, "-")
+   .trim() || "document";
+  if(window.AndroidBridge && typeof window.AndroidBridge.savePdf === "function"){
+   const dataUri = pdf.output("datauristring");
+   window.AndroidBridge.savePdf(fileName + ".pdf", dataUri.slice(dataUri.indexOf(",") + 1));
+  }else{
+   pdf.save(fileName + ".pdf");
+  }
+ }
+
+}catch(error){
+ console.error(error);
+ alert("PDF generation failed. Please try again.");
+}finally{
+ hideLoading();
+}
+
+}
+
+/* =====================================================
+   PDF STATS
+===================================================== */
+
+function updatePdfStats(
+pdf,
+blob
+){
+
+const pageCount =
+pdf.getNumberOfPages();
+
+const sizeKB =
+(
+blob.size /
+1024
+).toFixed(2);
+
+pdfStats.innerHTML =
+
+`
+<div>
+Pages: ${pageCount}
+</div>
+
+<div>
+Estimated Size:
+${sizeKB} KB
+</div>
+`;
+
+}
+
+/* =====================================================
+   RENDER PAGE
+===================================================== */
+
+async function renderSinglePdfPage(
+page
+){
+
+const viewport =
+page.getViewport({
+scale:1.1
+});
+
+const previewCanvas =
+document.createElement(
+"canvas"
+);
+
+previewCanvas.className =
+"pdf-preview-canvas";
+
+const ctx =
+previewCanvas.getContext(
+"2d"
+);
+
+previewCanvas.width =
+viewport.width;
+
+previewCanvas.height =
+viewport.height;
+
+await page.render({
+
+canvasContext:ctx,
+
+viewport
+
+}).promise;
+
+pdfPreview.appendChild(
+previewCanvas
+);
+
+}
+
+/* =====================================================
+   DOWNLOAD BUTTON
+===================================================== */
+
+btnGeneratePdf
+.addEventListener(
+"click",
+()=>{
+
+generatePdf(
+true
+);
+
+}
+);
+
+/* =====================================================
+   LIVE PREVIEW
+===================================================== */
+
+let previewTimeout;
+
+function schedulePreview(){
+
+clearTimeout(
+previewTimeout
+);
+
+previewTimeout =
+setTimeout(()=>{
+
+const generationId = ++previewGenerationId;
+generatePdf(false, generationId);
+
+},1200);
+
+}
+
+/* =====================================================
+   AUTO PREVIEW EVENTS
+===================================================== */
+
+canvas.on(
+"object:added",
+schedulePreview
+);
+
+canvas.on(
+"object:modified",
+schedulePreview
+);
+
+canvas.on(
+"object:removed",
+schedulePreview
+);
+
+canvas.on(
+"path:created",
+schedulePreview
+);
+
+/* =====================================================
+   SETTINGS CHANGES
+===================================================== */
+
+pdfMode.addEventListener(
+"change",
+schedulePreview
+);
+
+marginInput.addEventListener(
+"change",
+schedulePreview
+);
+
+/* =====================================================
+   IMAGE CHANGES
+===================================================== */
+
+function triggerPdfRefresh(){
+
+if(
+images.length
+){
+
+schedulePreview();
+
+}
+
+}
+
+/* =====================================================
+   INITIAL PREVIEW
+===================================================== */
+
+window.addEventListener(
+"load",
+()=>{
+
+if(
+images.length
+){
+
+setTimeout(()=>{
+
+generatePdf(
+false
+);
+
+},500);
+
+}
+
+}
+);
+
+
+/* =====================================================
+   PDF SETTINGS
+===================================================== */
+
+const fitToPage =
+document.getElementById(
+"fitToPage"
+);
+
+const pdfQuality =
+document.getElementById(
+"pdfQuality"
+);
+
+const prevPageBtn =
+document.getElementById(
+"prevPage"
+);
+
+const nextPageBtn =
+document.getElementById(
+"nextPage"
+);
+
+const pageIndicator =
+document.getElementById(
+"pageIndicator"
+);
+
+const toggleImagesPanel =
+document.getElementById(
+"toggleImagesPanel"
+);
+
+const togglePreviewPanel =
+document.getElementById(
+"togglePreviewPanel"
+);
+
+let currentPreviewPage = 1;
+let currentPdfDocument = null;
+
+/* =====================================================
+   COLLAPSIBLE PANELS
+===================================================== */
+
+toggleImagesPanel.addEventListener(
+"click",
+()=>{
+
+document
+.querySelector(".sidebar")
+.classList.toggle(
+"hidden"
+);
+
+}
+);
+
+togglePreviewPanel.addEventListener(
+"click",
+()=>{
+
+document
+.querySelector(".previewPanel")
+.classList.toggle(
+"hidden"
+);
+
+}
+);
+
+/* =====================================================
+   PREVIEW NAVIGATION
+===================================================== */
+
+prevPageBtn.addEventListener(
+"click",
+async ()=>{
+
+if(
+!currentPdfDocument
+){
+return;
+}
+
+if(
+currentPreviewPage <= 1
+){
+return;
+}
+
+currentPreviewPage--;
+
+await renderPreviewPage(
+currentPreviewPage
+);
+
+}
+);
+
+nextPageBtn.addEventListener(
+"click",
+async ()=>{
+
+if(
+!currentPdfDocument
+){
+return;
+}
+
+if(
+currentPreviewPage >=
+currentPdfDocument.numPages
+){
+return;
+}
+
+currentPreviewPage++;
+
+await renderPreviewPage(
+currentPreviewPage
+);
+
+}
+);
+
+/* =====================================================
+   PREVIEW PAGE RENDER
+===================================================== */
+
+async function renderPreviewPage(
+pageNumber
+){
+
+if(
+!currentPdfDocument
+){
+return;
+}
+
+pdfPreview.innerHTML = "";
+
+const page =
+await currentPdfDocument.getPage(
+pageNumber
+);
+
+const viewport =
+page.getViewport({
+scale:1.1
+});
+
+const canvasPreview =
+document.createElement(
+"canvas"
+);
+
+canvasPreview.className =
+"pdf-preview-canvas";
+
+const ctx =
+canvasPreview.getContext("2d");
+
+canvasPreview.width =
+viewport.width;
+
+canvasPreview.height =
+viewport.height;
+
+await page.render({
+
+canvasContext:ctx,
+viewport
+
+}).promise;
+
+pdfPreview.appendChild(
+canvasPreview
+);
+
+pageIndicator.innerText =
+`${pageNumber} / ${currentPdfDocument.numPages}`;
+
+}
+
+/* =====================================================
+   REPLACE PDF PREVIEW FUNCTION
+===================================================== */
+
+async function renderPdfPreview(
+bytes
+){
+
+pdfPreview.innerHTML = "";
+
+pdfjsLib.GlobalWorkerOptions.workerSrc =
+"https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+
+currentPdfDocument =
+await pdfjsLib
+.getDocument({
+data:bytes
+})
+.promise;
+
+currentPreviewPage = 1;
+
+if(
+window.innerWidth < 1024
+){
+
+await renderPreviewPage(
+1
+);
+
+}
+else{
+
+pageIndicator.innerText =
+`1 / ${currentPdfDocument.numPages}`;
+
+for(
+let i = 1;
+i <= currentPdfDocument.numPages;
+i++
+){
+
+const page =
+await currentPdfDocument.getPage(
+i
+);
+
+const viewport =
+page.getViewport({
+scale:1
+});
+
+const previewCanvas =
+document.createElement(
+"canvas"
+);
+
+previewCanvas.className =
+"pdf-preview-canvas";
+
+previewCanvas.width =
+viewport.width;
+
+previewCanvas.height =
+viewport.height;
+
+await page.render({
+
+canvasContext:
+previewCanvas.getContext("2d"),
+
+viewport
+
+}).promise;
+
+pdfPreview.appendChild(
+previewCanvas
+);
+
+}
+
+}
+
+}
+
+/* =====================================================
+   IMPROVED PDF EXPORT
+===================================================== */
+
+async function buildImageForPdf(index){
+
+const image = images[index];
+const multiplier = Math.min(4, Math.max(1, parseInt(pdfQuality.value) || 1));
+
+return new Promise((resolve, reject)=>{
+ const tempCanvas = new fabric.Canvas(document.createElement("canvas"));
+
+ fabric.Image.fromURL(image.originalData, (bg)=>{
+  if(!bg){
+   tempCanvas.dispose();
+   reject(new Error("Could not render image"));
+   return;
+  }
+
+  tempCanvas.setWidth(bg.width);
+  tempCanvas.setHeight(bg.height);
+
+  const finish = ()=>{
+   tempCanvas.setBackgroundImage(bg, ()=>{
+    tempCanvas.renderAll();
+    const dataUrl = tempCanvas.toDataURL({format:"jpeg", quality:1, multiplier});
+    const result = {dataUrl, width:bg.width, height:bg.height};
+    tempCanvas.dispose();
+    resolve(result);
+   });
+  };
+
+  if(image.canvasJson){
+   tempCanvas.loadFromJSON(image.canvasJson, finish);
+  }else{
+   finish();
+  }
+ }, {crossOrigin:"anonymous"});
+});
+
+}
+
+/* =====================================================
+   FIT TO PAGE SUPPORT
+===================================================== */
+
+function calculateImagePlacement(
+
+imgWidth,
+imgHeight,
+
+pageWidth,
+pageHeight,
+
+margin
+
+){
+
+const usableWidth = Math.max(1, pageWidth - margin * 2);
+const usableHeight = Math.max(1, pageHeight - margin * 2);
+
+if(
+!fitToPage.checked
+){
+ const width = Math.min(imgWidth, usableWidth);
+ const height = width === imgWidth
+  ? imgHeight
+  : imgHeight * (width / imgWidth);
+ const finalHeight = Math.min(height, usableHeight);
+ const finalWidth = finalHeight === height
+  ? width
+  : width * (finalHeight / height);
+
+ return {
+  width:finalWidth,
+  height:finalHeight,
+  x:(pageWidth - finalWidth)/2,
+  y:(pageHeight - finalHeight)/2
+ };
+
+}
+
+const ratio =
+Math.min(
+
+usableWidth /
+imgWidth,
+
+usableHeight /
+imgHeight
+
+);
+
+const width =
+imgWidth *
+ratio;
+
+const height =
+imgHeight *
+ratio;
+
+const x =
+(pageWidth - width)/2;
+
+const y =
+(pageHeight - height)/2;
+
+return {
+
+width,
+height,
+x,
+y
+
+};
+
+}
+
+/* =====================================================
+   AUTO UPDATE PREVIEW
+===================================================== */
+
+pdfQuality.addEventListener(
+"change",
+schedulePreview
+);
+
+fitToPage.addEventListener(
+"change",
+schedulePreview
+);
+
+
+/* =====================================================
+   FONT CONTROLS
+===================================================== */
+
+const fontSizeInput =
+document.getElementById(
+"fontSize"
+);
+
+const fontFamily =
+document.getElementById(
+"fontFamily"
+);
+
+const btnBold =
+document.getElementById(
+"btnBold"
+);
+
+const btnItalic =
+document.getElementById(
+"btnItalic"
+);
+
+/* =====================================================
+   TEXT FORMAT HELPERS
+===================================================== */
+
+function getActiveTextObject(){
+
+const active =
+canvas.getActiveObject();
+
+if(
+!active
+||
+(
+active.type !== "i-text"
+&&
+active.type !== "textbox"
+)
+){
+return null;
+}
+
+return active;
+
+}
+
+/* =====================================================
+   FONT SIZE
+===================================================== */
+
+fontSizeInput.addEventListener(
+"input",
+()=>{
+
+const active =
+getActiveTextObject();
+
+if(!active){
+return;
+}
+
+active.set(
+"fontSize",
+parseInt(
+fontSizeInput.value
+)
+);
+
+canvas.renderAll();
+
+saveCanvasState();
+saveHistory();
+
+}
+);
+
+/* =====================================================
+   FONT FAMILY
+===================================================== */
+
+fontFamily.addEventListener(
+"change",
+()=>{
+
+const active =
+getActiveTextObject();
+
+if(!active){
+return;
+}
+
+active.set(
+"fontFamily",
+fontFamily.value
+);
+
+canvas.renderAll();
+
+saveCanvasState();
+saveHistory();
+
+}
+);
+
+/* =====================================================
+   BOLD
+===================================================== */
+
+btnBold.addEventListener(
+"click",
+()=>{
+
+const active =
+getActiveTextObject();
+
+if(!active){
+return;
+}
+
+active.set(
+"fontWeight",
+
+active.fontWeight === "bold"
+? "normal"
+: "bold"
+
+);
+
+canvas.renderAll();
+
+saveCanvasState();
+saveHistory();
+
+}
+);
+
+/* =====================================================
+   ITALIC
+===================================================== */
+
+btnItalic.addEventListener(
+"click",
+()=>{
+
+const active =
+getActiveTextObject();
+
+if(!active){
+return;
+}
+
+active.set(
+"fontStyle",
+
+active.fontStyle === "italic"
+? "normal"
+: "italic"
+
+);
+
+canvas.renderAll();
+
+saveCanvasState();
+saveHistory();
+
+}
+);
+
+/* =====================================================
+   LAYER CONTROLS
+===================================================== */
+
+const btnBringFront =
+document.getElementById(
+"btnBringFront"
+);
+
+const btnSendBack =
+document.getElementById(
+"btnSendBack"
+);
+
+btnBringFront.addEventListener(
+"click",
+()=>{
+
+const active =
+canvas.getActiveObject();
+
+if(!active){
+return;
+}
+
+canvas.bringToFront(
+active
+);
+
+canvas.renderAll();
+saveCanvasState();
+saveHistory();
+
+}
+);
+
+btnSendBack.addEventListener(
+"click",
+()=>{
+
+const active =
+canvas.getActiveObject();
+
+if(!active){
+return;
+}
+
+canvas.sendToBack(
+active
+);
+
+canvas.renderAll();
+saveCanvasState();
+saveHistory();
+
+}
+);
+
+/* =====================================================
+   EXPORT IMAGE
+===================================================== */
+
+const btnSaveImage =
+document.getElementById(
+"btnSaveImage"
+);
+
+btnSaveImage.addEventListener(
+"click",
+()=>{
+
+try{
+
+const link =
+document.createElement(
+"a"
+);
+
+link.href =
+canvas.toDataURL({
+
+format:"png",
+multiplier:4
+
+});
+
+link.download =
+"edited-image.png";
+
+link.click();
+
+}
+catch(error){
+
+alert(
+"Failed to export image"
+);
+
+console.error(
+error
+);
+
+}
+
+}
+);
+
+/* =====================================================
+   IMAGE ROTATION
+===================================================== */
+
+function rotateBackground(
+angle
+){
+
+if(
+currentImageIndex < 0
+){
+return;
+}
+
+const bg =
+canvas.backgroundImage;
+
+if(!bg){
+return;
+}
+
+const oldWidth = canvas.getWidth();
+const oldHeight = canvas.getHeight();
+
+canvas.setWidth(oldHeight);
+canvas.setHeight(oldWidth);
+
+bg.rotate((bg.angle || 0) + angle);
+bg.set({
+ left:canvas.getWidth() / 2,
+ top:canvas.getHeight() / 2,
+ originX:"center",
+ originY:"center"
+});
+
+canvas.renderAll();
+saveCanvasState();
+saveHistory();
+
+}
+
+</script>
