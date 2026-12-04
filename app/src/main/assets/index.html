@@ -864,11 +864,27 @@ return new Promise((resolve,reject)=>{
 const reader =
 new FileReader();
 
-reader.onload =
-()=>resolve(reader.result);
+const timeout = setTimeout(()=>{
+ if(reader.readyState === FileReader.LOADING){
+  reader.abort();
+ }
+ reject(new Error("Reading the selected image timed out."));
+},60000);
 
-reader.onerror =
-()=>reject();
+reader.onload = ()=>{
+ clearTimeout(timeout);
+ resolve(reader.result);
+};
+
+reader.onerror = ()=>{
+ clearTimeout(timeout);
+ reject(reader.error || new Error("Could not read the selected image."));
+};
+
+reader.onabort = ()=>{
+ clearTimeout(timeout);
+ reject(new Error("Reading the selected image was cancelled."));
+};
 
 reader.readAsDataURL(file);
 
@@ -886,66 +902,77 @@ showLoading();
 let rejected = 0;
 const firstNewIndex = images.length;
 
-for(const file of files){
+try{
+ for(const file of files){
 
-if(!/^image\/(jpeg|png|webp)$/i.test(file.type)){
- rejected++;
- continue;
+  if(!/^image\/(jpeg|png|webp)$/i.test(file.type)){
+   rejected++;
+   continue;
+  }
+
+  if(file.size > 25 * 1024 * 1024){
+   rejected++;
+   continue;
+  }
+
+  let base64;
+  try{
+   base64 = await readFileAsDataURL(file);
+  }catch(error){
+   console.error("Could not read selected image", error);
+   rejected++;
+   continue;
+  }
+
+  const decoded = await new Promise((resolve)=>{
+   const probe = new Image();
+   probe.onload = ()=>resolve(probe.naturalWidth > 0 ? probe : null);
+   probe.onerror = ()=>resolve(null);
+   probe.src = base64;
+  });
+
+  if(!decoded){
+   rejected++;
+   continue;
+  }
+
+  if(decoded.naturalWidth * decoded.naturalHeight > 80_000_000){
+   rejected++;
+   continue;
+  }
+
+  images.push({
+
+   id:Date.now() + Math.random(),
+
+   name:file.name,
+
+   originalData:base64,
+
+   canvasJson:null
+
+  });
+
+ }
+
+ renderThumbnailPanel();
+
+ if(images.length > firstNewIndex){
+  loadImage(firstNewIndex);
+ }
+
+ saveSession();
+ triggerPdfRefresh();
+
+ if(rejected){
+  alert(rejected + " file(s) were rejected. Use JPG, PNG or WebP files under 25 MB.");
+ }
+}catch(error){
+ console.error("Could not import selected images", error);
+ alert("Image import failed. Please try again with supported image files.");
+}finally{
+ hideLoading();
 }
-
-if(file.size > 25 * 1024 * 1024){
- rejected++;
- continue;
-}
-
-const base64 = await readFileAsDataURL(file);
-const decoded = await new Promise((resolve)=>{
- const probe = new Image();
- probe.onload = ()=>resolve(probe.naturalWidth > 0 ? probe : null);
- probe.onerror = ()=>resolve(null);
- probe.src = base64;
-});
-
-if(!decoded){
- rejected++;
- continue;
-}
-
-if(decoded.naturalWidth * decoded.naturalHeight > 80_000_000){
- rejected++;
- continue;
-}
-
-images.push({
-
-id:Date.now() + Math.random(),
-
-name:file.name,
-
-originalData:base64,
-
-canvasJson:null
-
-});
-
-}
-
-renderThumbnailPanel();
-
-if(images.length > firstNewIndex){
-
-loadImage(firstNewIndex);
-
-}
-
-saveSession();
-triggerPdfRefresh();
-
-if(rejected){
- alert(rejected + " file(s) were rejected. Use JPG, PNG or WebP files under 25 MB.");
-}
-
-hideLoading();
 
 }
 
@@ -2420,7 +2447,7 @@ try{
  let pdf = null;
 
  for(let i = 0; i < images.length; i++){
-  const rendered = await buildImageForPdf(i);
+  const rendered = await buildImageForPdf(i, download);
   const naturalWidthMm = rendered.width * 25.4 / 96;
   const naturalHeightMm = rendered.height * 25.4 / 96;
   let pageWidth;
@@ -2966,10 +2993,11 @@ previewCanvas
    IMPROVED PDF EXPORT
 ===================================================== */
 
-async function buildImageForPdf(index){
+async function buildImageForPdf(index, forDownload = false){
 
 const image = images[index];
-const multiplier = Math.min(4, Math.max(1, parseInt(pdfQuality.value) || 1));
+const selectedQuality = Math.min(4, Math.max(1, parseInt(pdfQuality.value) || 1));
+const multiplier = window.AndroidBridge && !forDownload ? 1 : selectedQuality;
 
 return new Promise((resolve, reject)=>{
  const tempCanvas = new fabric.Canvas(document.createElement("canvas"));
