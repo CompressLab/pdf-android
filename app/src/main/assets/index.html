@@ -224,6 +224,10 @@ justify-content:center;
 z-index:2000;
 }
 
+.mobileFAB{
+display:none;
+}
+
 .spinner{
 width:60px;
 height:60px;
@@ -427,7 +431,7 @@ min-height:44px;
 .exportButton{background:#15803d!important;color:white!important;border-color:#15803d!important;}
 .layout{grid-template-columns:220px minmax(280px,1fr) 300px;min-height:0;}
 .editorPanel{min-width:0;min-height:0;padding:18px;background-color:#e8edf4;background-image:radial-gradient(#cbd5e1 1px,transparent 1px);background-size:18px 18px;}
-.editorPanel canvas{max-width:none!important;max-height:none!important;width:auto!important;height:auto!important;box-shadow:0 10px 30px rgba(15,23,42,.16);background:transparent;}
+.editorPanel canvas{max-width:none!important;max-height:none!important;box-shadow:0 10px 30px rgba(15,23,42,.16);background:transparent;}
 .editorPanel .canvas-container{position:relative!important;max-width:100%;max-height:100%;line-height:0;}
 .editorPanel .lower-canvas,.editorPanel .upper-canvas{position:absolute!important;left:0!important;top:0!important;}
 .sidebar{width:auto;box-shadow:none;}
@@ -465,13 +469,15 @@ body{height:100dvh;}
 .panelToggle{display:none!important;}
 .layout{display:block;position:relative;flex:1;overflow:hidden;}
 .editorPanel{width:100%;height:100%;padding:8px 8px 76px;align-items:flex-start;overflow:auto;background-size:14px 14px;}
-.editorPanel canvas{max-height:none!important;max-width:none!important;width:auto!important;height:auto!important;}
+.editorPanel canvas{max-height:none!important;max-width:none!important;}
 .sidebar{position:fixed!important;left:0;top:110px!important;bottom:64px;width:min(280px,84vw)!important;z-index:700!important;transform:translateX(-105%)!important;transition:transform .24s ease;box-shadow:10px 0 30px rgba(15,23,42,.24)!important;}
 .sidebar.mobile-open{transform:translateX(0)!important;}.sidebar.hidden{display:flex;transform:translateX(-105%)!important;}
 .previewPanel{position:fixed!important;right:0;top:110px!important;bottom:64px;width:min(320px,92vw)!important;z-index:700!important;transform:translateX(105%)!important;transition:transform .24s ease;box-shadow:-10px 0 30px rgba(15,23,42,.24)!important;}
 .previewPanel.mobile-open{transform:translateX(0)!important;}.previewPanel.hidden{display:block;transform:translateX(105%)!important;}
-.mobileFAB{bottom:10px!important;height:48px!important;border-radius:24px;background:var(--panel);border:1px solid var(--border);box-shadow:0 8px 24px rgba(15,23,42,.18);padding:4px;}
-.mobileFAB button{height:40px;border:0;border-radius:20px;padding:0 14px;background:transparent;color:var(--text);}
+.mobileFAB{bottom:10px!important;height:48px!important;width:min(360px,calc(100vw - 12px));gap:4px!important;border-radius:24px;background:var(--panel);border:1px solid var(--border);box-shadow:0 8px 24px rgba(15,23,42,.18);padding:4px;}
+.mobileFAB button{height:40px;border:0;border-radius:20px;padding:0 8px;background:transparent;color:var(--text);}
+.mobileFAB .panelAction{flex:1;}
+.mobileFAB .zoomAction{width:40px;padding:0;font-size:18px;}
 .cropperContent{width:min(94vw,900px);padding:12px;max-height:82vh;}.cropperContent img{max-height:60vh;object-fit:contain;}
 #storageWarning{bottom:68px;}
 }
@@ -479,7 +485,7 @@ body{height:100dvh;}
 @media (max-width:480px){
 .brand strong{font-size:15px}.brand span{display:none}
 .toolbar{scroll-snap-type:x proximity}.toolGroup{scroll-snap-align:start}.exportGroup #fileName{width:92px}
-.editorPanel{padding-left:6px;padding-right:6px}.mobileFAB{gap:2px!important;width:176px}.mobileFAB button{width:82px;font-size:13px}
+.editorPanel{padding-left:6px;padding-right:6px}.mobileFAB{gap:2px!important;width:min(360px,calc(100vw - 12px))}.mobileFAB button{font-size:13px}
 }
 
 @media (pointer:coarse){
@@ -643,11 +649,15 @@ gap:10px;
 "
 >
 
-<button id="toggleThumbs">
+<button id="toggleThumbs" class="panelAction">
 Images
 </button>
 
-<button id="togglePreview">
+<button id="mobileZoomOut" class="zoomAction" title="Zoom out" aria-label="Zoom out">−</button>
+<button id="mobileFitCanvas" class="zoomAction" title="Fit image" aria-label="Fit image">Fit</button>
+<button id="mobileZoomIn" class="zoomAction" title="Zoom in" aria-label="Zoom in">+</button>
+
+<button id="togglePreview" class="panelAction">
 Preview
 </button>
 
@@ -1372,22 +1382,18 @@ saveCanvasState
    WINDOW RESIZE
 ===================================================== */
 
-window.addEventListener(
-"resize",
-()=>{
+const editorPanel = document.querySelector(".editorPanel");
+let lastEditorWidth = editorPanel?.clientWidth || window.innerWidth;
 
-if(
-currentImageIndex >= 0
-){
+window.addEventListener("resize", ()=>{
+ const editorWidth = editorPanel?.clientWidth || window.innerWidth;
+ if(editorWidth === lastEditorWidth) return;
 
-loadImage(
-currentImageIndex
-);
-
-}
-
-}
-);
+ lastEditorWidth = editorWidth;
+ if(currentImageIndex >= 0){
+  loadImage(currentImageIndex);
+ }
+});
 
 
 /* =====================================================
@@ -2135,6 +2141,19 @@ zoomCanvas(0.8);
 }
 );
 
+document.getElementById("mobileZoomOut").addEventListener("click", ()=>{
+ zoomCanvas(0.8);
+});
+
+document.getElementById("mobileZoomIn").addEventListener("click", ()=>{
+ zoomCanvas(1.2);
+});
+
+document.getElementById("mobileFitCanvas").addEventListener("click", ()=>{
+ canvas.setViewportTransform([1,0,0,1,0,0]);
+ canvas.requestRenderAll();
+});
+
 
 /* =====================================================
    RESET ZOOM
@@ -2324,42 +2343,6 @@ if(active.type === "i-text" || active.type === "textbox"){
 
 
 /* =====================================================
-   DOUBLE TAP DESELECT
-===================================================== */
-
-let lastTap = 0;
-
-canvas.upperCanvasEl
-.addEventListener(
-"touchend",
-()=>{
-
-const currentTime =
-new Date().getTime();
-
-const tapLength =
-currentTime - lastTap;
-
-if(
-tapLength < 350
-&&
-tapLength > 0
-){
-
-canvas.discardActiveObject();
-
-canvas.renderAll();
-
-}
-
-lastTap =
-currentTime;
-
-}
-);
-
-
-/* =====================================================
    PERSIST EDITS
 ===================================================== */
 
@@ -2438,7 +2421,7 @@ if(images.length === 0){
  return;
 }
 
-showLoading();
+if(download) showLoading();
 
 try{
  const { jsPDF } = window.jspdf;
@@ -2447,7 +2430,11 @@ try{
  let pdf = null;
 
  for(let i = 0; i < images.length; i++){
+  if(!download && generationId !== previewGenerationId) return;
+
   const rendered = await buildImageForPdf(i, download);
+  if(!download && generationId !== previewGenerationId) return;
+
   const naturalWidthMm = rendered.width * 25.4 / 96;
   const naturalHeightMm = rendered.height * 25.4 / 96;
   let pageWidth;
@@ -2496,7 +2483,9 @@ try{
  latestPdfBytes = pdf.output("arraybuffer");
  latestPdfBlob = new Blob([latestPdfBytes], {type:"application/pdf"});
  updatePdfStats(pdf, latestPdfBlob);
- await renderPdfPreview(latestPdfBytes);
+ if(!download){
+  await renderPdfPreview(latestPdfBytes);
+ }
 
  if(download){
   const fileName = (fileNameInput.value || "document")
@@ -2516,7 +2505,7 @@ try{
  console.error(error);
  alert("PDF generation failed. Please try again.");
 }finally{
- hideLoading();
+ if(download) hideLoading();
 }
 
 }
@@ -2997,7 +2986,6 @@ async function buildImageForPdf(index, forDownload = false){
 
 const image = images[index];
 const selectedQuality = Math.min(4, Math.max(1, parseInt(pdfQuality.value) || 1));
-const multiplier = window.AndroidBridge && !forDownload ? 1 : selectedQuality;
 
 return new Promise((resolve, reject)=>{
  const tempCanvas = new fabric.Canvas(document.createElement("canvas"));
@@ -3015,6 +3003,10 @@ return new Promise((resolve, reject)=>{
   const finish = ()=>{
    tempCanvas.setBackgroundImage(bg, ()=>{
     tempCanvas.renderAll();
+    const maxPixels = forDownload ? 16_000_000 : 2_000_000;
+    const requestedMultiplier = forDownload ? selectedQuality : 1;
+    const maxMultiplier = Math.sqrt(maxPixels / (bg.width * bg.height));
+    const multiplier = Math.min(requestedMultiplier, maxMultiplier);
     const dataUrl = tempCanvas.toDataURL({format:"jpeg", quality:1, multiplier});
     const result = {dataUrl, width:bg.width, height:bg.height};
     tempCanvas.dispose();
