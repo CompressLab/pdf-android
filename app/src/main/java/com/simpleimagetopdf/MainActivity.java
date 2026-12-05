@@ -16,6 +16,10 @@ import androidx.activity.ComponentActivity;
 import androidx.activity.OnBackPressedCallback;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
+import androidx.core.graphics.Insets;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowCompat;
+import androidx.core.view.WindowInsetsCompat;
 import androidx.webkit.WebViewAssetLoader;
 
 import java.io.IOException;
@@ -39,6 +43,7 @@ public final class MainActivity extends ComponentActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
 
         imagePicker = registerForActivityResult(
                 new ActivityResultContracts.OpenMultipleDocuments(),
@@ -50,6 +55,13 @@ public final class MainActivity extends ComponentActivity {
         );
 
         webView = new WebView(this);
+        ViewCompat.setOnApplyWindowInsetsListener(webView, (view, windowInsets) -> {
+            Insets insets = windowInsets.getInsets(
+                    WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout()
+            );
+            view.setPadding(insets.left, insets.top, insets.right, insets.bottom);
+            return windowInsets;
+        });
         webView.setWebViewClient(new WebViewClient() {
             @Override
             public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
@@ -83,6 +95,7 @@ public final class MainActivity extends ComponentActivity {
         webView.getSettings().setAllowContentAccess(true);
         webView.addJavascriptInterface(new PdfBridge(), "AndroidBridge");
         setContentView(webView);
+        ViewCompat.requestApplyInsets(webView);
         webView.loadUrl("https://" + APP_HOST + "/assets/index.html");
 
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
